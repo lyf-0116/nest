@@ -17,7 +17,7 @@ export abstract class AbstractInstanceResolver {
 
   protected find<TInput = any, TResult = TInput>(
     typeOrToken: Type<TInput> | Abstract<TInput> | string | symbol,
-    options: { moduleId?: string; each?: boolean },
+    options: { moduleId?: string; each?: boolean; strict?: boolean },
   ): TResult | Array<TResult> {
     const instanceLinkOrArray = this.instanceLinksHost.get<TResult>(
       typeOrToken,
@@ -50,11 +50,13 @@ export abstract class AbstractInstanceResolver {
   ): Promise<TResult | Array<TResult>> {
     const instanceLinkOrArray = options?.strict
       ? this.instanceLinksHost.get(typeOrToken, {
-          moduleId: contextModule.id,
+          moduleId: contextModule?.id,
           each: options.each,
+          strict: true,
         })
       : this.instanceLinksHost.get(typeOrToken, {
           each: options?.each,
+          strict: false,
         });
 
     const pluckInstance = async (instanceLink: InstanceLink) => {

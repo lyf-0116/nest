@@ -625,15 +625,16 @@ export class Module {
           each: options.each ?? false,
         };
 
-        return this.find<TInput, TResult>(
-          typeOrToken,
-          options.strict
-            ? {
-                moduleId: self.id,
-                each: options.each,
-              }
-            : options,
-        );
+        return options.strict
+          ? this.find<TInput, TResult>(typeOrToken, {
+              moduleId: self.id,
+              each: options.each,
+              strict: true,
+            })
+          : this.find<TInput, TResult>(typeOrToken, {
+              each: options.each,
+              strict: false,
+            });
       }
 
       public resolve<TInput = any, TResult = TInput>(

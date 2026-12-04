@@ -9,12 +9,13 @@ export type SelectOptions = Pick<NestApplicationContextOptions, 'abortOnError'>;
 
 export interface GetOrResolveOptions {
   /**
-   * If enabled, lookup will only be performed in the host module.
+   * If enabled, lookup will only be performed in the host module and in the
+   * modules it imports, following their exports.
    * @default false
    */
   strict?: boolean;
   /**
-   * If enabled, instead of returning a first instance registered under a given token,
+   * If enabled, instead of returning the instance closest to the host module,
    * a list of instances will be returned.
    * @default false
    */

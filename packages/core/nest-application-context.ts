@@ -173,11 +173,15 @@ export class NestApplicationContext<
     typeOrToken: Type<TInput> | Abstract<TInput> | string | symbol,
     options: GetOrResolveOptions = { strict: false },
   ): TResult | Array<TResult> {
-    return !(options && options.strict)
-      ? this.find<TInput, TResult>(typeOrToken, options)
-      : this.find<TInput, TResult>(typeOrToken, {
+    return options?.strict
+      ? this.find<TInput, TResult>(typeOrToken, {
           moduleId: this.contextModule?.id,
-          each: options.each,
+          each: options?.each,
+          strict: true,
+        })
+      : this.find<TInput, TResult>(typeOrToken, {
+          each: options?.each,
+          strict: false,
         });
   }
 

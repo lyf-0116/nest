@@ -13,6 +13,7 @@ import { DeterministicUuidRegistry } from '../../inspector/deterministic-uuid-re
 import { GraphInspector } from '../../inspector/graph-inspector';
 import { UuidFactory, UuidFactoryMode } from '../../inspector/uuid-factory.js';
 import { InstanceWrapper } from '../../injector/instance-wrapper';
+import { UnknownElementException } from '../../errors/exceptions/unknown-element.exception.js';
 
 class ConcreteModuleRef extends ModuleRef {
   get<TInput = any, TResult = TInput>(
@@ -535,6 +536,117 @@ describe('ModuleRef', () => {
       );
       const instance = moduleRef.get(MyService);
       expect(instance).toBeInstanceOf(MyService);
+    });
+
+    it('should retrieve an exported provider from an imported module in strict mode', async () => {
+      @Injectable()
+      class ImportedService {}
+      const { moduleRef: importedModule } = (await container.addModule(
+        class ImportedModule {},
+        [],
+      ))!;
+      container.addProvider(ImportedService, importedModule.token);
+      container.addExportedProviderOrModule(
+        ImportedService,
+        importedModule.token,
+      );
+      module.addImport(importedModule);
+
+      await instanceLoader.createInstancesOfDependencies(
+        container.getModules(),
+      );
+
+      const ModuleRefClass = module.createModuleReferenceType();
+      const hostModuleRef = new ModuleRefClass();
+
+      expect(hostModuleRef.get(ImportedService)).toBe(
+        importedModule.providers.get(ImportedService)!.instance,
+      );
+    });
+
+    it('should use the provider closest to the inquirer module', async () => {
+      const TOKEN = 'NEAREST_TOKEN';
+      class NearModule {}
+      class WrapperModule {}
+      class FarModule {}
+      const { moduleRef: nearModule } = (await container.addModule(
+        NearModule,
+        [],
+      ))!;
+      const { moduleRef: wrapperModule } = (await container.addModule(
+        WrapperModule,
+        [],
+      ))!;
+      const { moduleRef: farModule } = (await container.addModule(
+        FarModule,
+        [],
+      ))!;
+
+      // Registered before the farther provider, so the old last-wins behavior
+      // would return the wrong instance.
+      container.addProvider(
+        { provide: TOKEN, useValue: 'near' },
+        nearModule.token,
+      );
+      container.addProvider(
+        { provide: TOKEN, useValue: 'far' },
+        farModule.token,
+      );
+      nearModule.addExportedProviderOrModule(TOKEN);
+      farModule.addExportedProviderOrModule(TOKEN);
+
+      wrapperModule.addImport(farModule);
+      wrapperModule.addExportedProviderOrModule(FarModule, wrapperModule.token);
+      module.addImport(nearModule);
+      module.addImport(wrapperModule);
+
+      await instanceLoader.createInstancesOfDependencies(
+        container.getModules(),
+      );
+
+      const ModuleRefClass = module.createModuleReferenceType();
+      const hostModuleRef = new ModuleRefClass();
+
+      expect(hostModuleRef.get(TOKEN)).toBe('near');
+      // `strict: false` keeps the historical global selection.
+      expect(hostModuleRef.get(TOKEN, { strict: false })).toBe('far');
+    });
+
+    it('should report an ambiguity when multiple providers are equally close', async () => {
+      const TOKEN = 'AMBIGUOUS_TOKEN';
+      const { moduleRef: firstModule } = (await container.addModule(
+        class FirstModule {},
+        [],
+      ))!;
+      const { moduleRef: secondModule } = (await container.addModule(
+        class SecondModule {},
+        [],
+      ))!;
+      container.addProvider(
+        { provide: TOKEN, useValue: 'first' },
+        firstModule.token,
+      );
+      container.addProvider(
+        { provide: TOKEN, useValue: 'second' },
+        secondModule.token,
+      );
+      firstModule.addExportedProviderOrModule(TOKEN);
+      secondModule.addExportedProviderOrModule(TOKEN);
+      module.addImport(firstModule);
+      module.addImport(secondModule);
+
+      await instanceLoader.createInstancesOfDependencies(
+        container.getModules(),
+      );
+
+      const ModuleRefClass = module.createModuleReferenceType();
+      const hostModuleRef = new ModuleRefClass();
+
+      expect(() => hostModuleRef.get(TOKEN)).toThrow(UnknownElementException);
+      expect(() => hostModuleRef.get(TOKEN)).toThrow('multiple modules');
+      // `strict: false` keeps working as a global lookup even when there is no
+      // unique provider in the inquirer's module graph.
+      expect(hostModuleRef.get(TOKEN, { strict: false })).toBe('second');
     });
 
     it('should throw InvalidClassScopeException for request-scoped provider', () => {

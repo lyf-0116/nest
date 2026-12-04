@@ -17,12 +17,13 @@ import { Module } from './module.js';
 
 export interface ModuleRefGetOrResolveOpts {
   /**
-   * If enabled, lookup will only be performed in the host module.
+   * If enabled, lookup will only be performed in the host module and in the
+   * modules it imports, following their exports.
    * @default true
    */
   strict?: boolean;
   /**
-   * If enabled, instead of returning a first instance registered under a given token,
+   * If enabled, instead of returning the instance closest to the host module,
    * a list of instances will be returned.
    * @default false
    */
@@ -67,11 +68,12 @@ export abstract class ModuleRef extends AbstractInstanceResolver {
     typeOrToken: Type<TInput> | Function | string | symbol,
     options: {
       /**
-       * If enabled, lookup will only be performed in the host module.
+       * If enabled, lookup will only be performed in the host module and in the
+       * modules it imports, following their exports.
        * @default true
        */
       strict?: boolean;
-      /** This indicates that only the first instance registered will be returned. */
+      /** This indicates that only the instance closest to the host module will be returned. */
       each?: undefined | false;
     },
   ): TResult;
@@ -83,7 +85,8 @@ export abstract class ModuleRef extends AbstractInstanceResolver {
     typeOrToken: Type<TInput> | Function | string | symbol,
     options: {
       /**
-       * If enabled, lookup will only be performed in the host module.
+       * If enabled, lookup will only be performed in the host module and in the
+       * modules it imports, following their exports.
        * @default true
        */
       strict?: boolean;
